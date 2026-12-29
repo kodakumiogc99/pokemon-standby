@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>寶可夢待機圖鑑</title>
+<meta name="claude:search" content="A full-screen iPhone StandBy-style standby screen that carousels through Pokemon official artwork while charging, showing each Pokemon's Pokedex number, Chinese, English and Japanese names and its types. Generation filtering (gen 1 to 7), shuffle, Japanese name text-to-speech, live clock. Like iOS 17 StandBy mode turned into a rotating Pokedex screensaver. Uses official artwork and names.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="寶可夢待機">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg0:#070a10; --bg1:#121826; --bg2:#1b2338;
+    --ink:#f3f6fd; --ink-soft:#aeb8cf; --ink-dim:#6f7c99;
+    --red:#ff6b6b; --yellow:#ffcb3d; --blue:#7ea7ff;
+    --card-line:rgba(255,255,255,.08);
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Hiragino Sans","PingFang TC","Microsoft JhengHei",sans-serif;
+    background:radial-gradient(130% 120% at 50% 0%, var(--bg2) 0%, var(--bg1) 44%, var(--bg0) 100%);
+    color:var(--ink); height:100dvh; width:100vw; overflow:hidden;
+    -webkit-user-select:none; user-select:none;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  body::before{content:""; position:fixed; inset:-20%; pointer-events:none; z-index:0;
+    background:radial-gradient(40% 40% at 80% 85%, rgba(255,107,107,.10), transparent 70%),
+              radial-gradient(35% 35% at 12% 15%, rgba(255,203,61,.08), transparent 70%);}
+  .stage{position:relative; z-index:1; height:100%; width:100%;}
+
+  .topbar{position:absolute; top:clamp(14px,3.5vh,34px); left:0; right:0; display:flex; justify-content:space-between; align-items:flex-start; padding:0 clamp(18px,4vw,46px); z-index:3;}
+  .clock{line-height:.96;}
+  .clock .time{font-weight:600; font-feature-settings:"tnum" 1; font-size:clamp(2.4rem,8.5vw,5.6rem); letter-spacing:-.02em; text-shadow:0 2px 30px rgba(0,0,0,.4);}
+  .clock .time .sec{color:var(--ink-dim); font-weight:500;}
+  .clock .date{margin-top:.25em; font-size:clamp(.8rem,2.3vw,1.15rem); color:var(--ink-soft); font-weight:500;}
+  .controls{display:flex; gap:clamp(6px,1.4vw,10px); flex-wrap:wrap; justify-content:flex-end; max-width:60vw;}
+  .btn{width:clamp(38px,5.2vw,46px); height:clamp(38px,5.2vw,46px); border-radius:50%; border:1px solid var(--card-line); background:rgba(255,255,255,.045); color:var(--ink-soft); display:grid; place-items:center; cursor:pointer; backdrop-filter:blur(8px); transition:.18s; font-size:0; flex:none;}
+  .btn svg{width:46%; height:46%; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;}
+  .btn:hover,.btn:active{background:rgba(255,255,255,.12); color:var(--ink); transform:scale(1.05);}
+  .btn.on{color:var(--yellow); border-color:rgba(255,203,61,.4); background:rgba(255,203,61,.1);}
+  .btn.gen{width:auto; border-radius:999px; padding:0 .95em; font-size:clamp(.68rem,1.7vw,.82rem); font-weight:700; letter-spacing:.02em;}
+
+  .card-wrap{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:clamp(80px,14vh,130px) clamp(20px,5vw,80px) clamp(54px,10vh,88px); cursor:pointer;}
+  .card{display:flex; align-items:center; justify-content:center; gap:clamp(20px,5vw,64px); max-width:1100px; width:100%; transition:opacity .5s ease, transform .5s cubic-bezier(.22,1,.36,1);}
+  .card.swap{opacity:0; transform:translateY(14px) scale(.985);}
+
+  .art-box{flex:none; width:clamp(190px,38vw,420px); aspect-ratio:1; display:grid; place-items:center; position:relative;}
+  .art-box::after{content:""; position:absolute; inset:8%; border-radius:50%; background:radial-gradient(circle, rgba(255,255,255,.08), transparent 68%); z-index:-1;}
+  #art{max-width:100%; max-height:100%; object-fit:contain; opacity:0; transition:opacity .4s ease; filter:drop-shadow(0 18px 36px rgba(0,0,0,.5));}
+
+  .info{text-align:left; min-width:0;}
+  .tags{display:flex; gap:.5em; align-items:center; margin-bottom:clamp(10px,2vh,18px); flex-wrap:wrap;}
+  .pill{display:inline-flex; align-items:center; font-size:clamp(.72rem,1.8vw,.92rem); font-weight:700; letter-spacing:.04em; border-radius:999px; padding:.34em .9em; color:#fff;}
+  .dex{color:var(--ink-dim); background:rgba(255,255,255,.05); border:1px solid var(--card-line); font-feature-settings:"tnum" 1;}
+  .gen-pill{color:var(--ink-soft); background:rgba(255,255,255,.04); border:1px solid var(--card-line);}
+  .name-zh{font-family:"Fraunces",serif; font-weight:600; font-size:clamp(2.4rem,9vw,6rem); line-height:1.02; letter-spacing:.01em; text-shadow:0 4px 50px rgba(0,0,0,.45);}
+  .name-en{margin-top:.2em; font-size:clamp(1.1rem,3.4vw,2rem); font-weight:600; color:var(--blue);}
+  .name-ja{margin-top:.15em; font-size:clamp(.95rem,2.6vw,1.4rem); color:var(--ink-soft); font-weight:500;}
+  .speak{margin-left:.35em; width:clamp(30px,4vw,42px); height:clamp(30px,4vw,42px); border-radius:50%; border:1px solid var(--card-line); background:rgba(255,255,255,.05); color:var(--yellow); display:inline-grid; place-items:center; cursor:pointer; vertical-align:middle; transition:.18s;}
+  .speak svg{width:48%; height:48%; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;}
+  .speak:active{transform:scale(.9);}
+  .speak.playing{color:#fff; background:rgba(255,203,61,.3);}
+
+  .bottom{position:absolute; left:0; right:0; bottom:clamp(12px,2.6vh,26px); display:flex; flex-direction:column; align-items:center; gap:9px; z-index:3; pointer-events:none;}
+  .counter{font-size:clamp(.72rem,1.9vw,.9rem); color:var(--ink-dim); font-weight:500; letter-spacing:.08em; font-feature-settings:"tnum" 1;}
+  .track{width:min(60%,420px); height:3px; border-radius:3px; background:rgba(255,255,255,.08); overflow:hidden;}
+  .fill{height:100%; width:0; background:linear-gradient(90deg,var(--red),var(--yellow)); border-radius:3px;}
+  .fill.run{transition:width linear;}
+  .credit{font-size:clamp(.6rem,1.4vw,.7rem); color:rgba(111,124,153,.6); text-align:center; padding:0 12px;}
+  .hint{position:absolute; left:50%; bottom:calc(clamp(12px,2.6vh,26px) + 58px); transform:translateX(-50%); font-size:.78rem; color:var(--ink-dim); opacity:1; transition:opacity .6s; z-index:3; pointer-events:none; text-align:center; padding:0 16px;}
+  .hint.hide{opacity:0;}
+  .loading{position:absolute; inset:0; display:grid; place-items:center; z-index:5; color:var(--ink-soft); font-size:1rem; letter-spacing:.1em;}
+
+  @media (orientation:portrait){
+    .topbar{flex-direction:column; align-items:center; gap:14px;}
+    .clock{text-align:center;}
+    .controls{max-width:92vw; justify-content:center;}
+    .card{flex-direction:column; gap:clamp(12px,3vh,28px);}
+    .info{text-align:center;}
+    .tags{justify-content:center;}
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="topbar">
+    <div class="clock">
+      <div class="time" id="time">--:--</div>
+      <div class="date" id="date">—</div>
+    </div>
+    <div class="controls">
+      <button class="btn gen" id="filter" title="篩選世代">全部</button>
+      <button class="btn gen" id="typefilter" title="篩選屬性">屬性</button>
+      <button class="btn" id="shuffle" title="隨機洗牌"><svg viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg></button>
+      <button class="btn" id="prev" title="上一個"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+      <button class="btn" id="play" title="播放/暫停"><svg viewBox="0 0 24 24"><rect x="7" y="6" width="3.2" height="12" rx="1"/><rect x="14" y="6" width="3.2" height="12" rx="1"/></svg></button>
+      <button class="btn" id="next" title="下一個"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+      <button class="btn" id="wake" title="保持螢幕恆亮"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg></button>
+      <button class="btn" id="full" title="全螢幕"><svg viewBox="0 0 24 24"><polyline points="4 9 4 4 9 4"/><polyline points="20 9 20 4 15 4"/><polyline points="4 15 4 20 9 20"/><polyline points="20 15 20 20 15 20"/></svg></button>
+    </div>
+  </div>
+
+  <div class="card-wrap" id="cardWrap">
+    <div class="card" id="card" style="visibility:hidden">
+      <div class="art-box"><img id="art" alt=""></div>
+      <div class="info">
+        <div class="tags">
+          <span class="pill dex" id="dex">#001</span>
+          <span class="pill gen-pill" id="gen">第一代</span>
+          <span id="types"></span>
+        </div>
+        <div class="name-zh" id="zh">—
+          <button class="speak" id="speak" title="日文發音"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a9 9 0 0 1 0 12"/></svg></button>
+        </div>
+        <div class="name-en" id="en">—</div>
+        <div class="name-ja" id="ja">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">載入圖鑑中…</div>
+  <div class="loading" id="empty" style="display:none">這個世代／屬性組合沒有寶可夢 🥚</div>
+  <div class="hint" id="hint">點畫面換下一隻 · ← → 切換 · 🔊 聽日文名</div>
+  <div class="bottom">
+    <div class="counter"><span id="idx">0</span> / <span id="total">0</span></div>
+    <div class="track"><div class="fill" id="fill"></div></div>
+    <div class="credit">官方立繪 PokéAPI/jsDelivr・名稱資料 pokemon.json・中文為官方繁中</div>
+  </div>
+</div>
+
+<script>
+const INTERVAL = 9000;
+const $ = id => document.getElementById(id);
+const IMG = id => "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/" + id + ".png";
+const GEN = [[1,151],[152,251],[252,386],[387,493],[494,649],[650,721],[722,809],[810,905],[906,1025]];
+const GEN_CN = ["第一代","第二代","第三代","第四代","第五代","第六代","第七代","第八代","第九代"];
+const GEN_STATES = [0,1,2,3,4,5,6,7,8,9];
+function genOf(id){ for(let i=0;i<GEN.length;i++) if(id>=GEN[i][0]&&id<=GEN[i][1]) return i+1; return 0; }
+const TYPE_COLOR = {Normal:"#9a9a73",Fire:"#e8743a",Water:"#5a8fe0",Electric:"#e6bb2b",Grass:"#64b23e",Ice:"#73c7c7",Fighting:"#b02a24",Poison:"#9a37a0",Ground:"#cf9b4d",Flying:"#8f7fe8",Psychic:"#e84d7f",Bug:"#97a81a",Rock:"#a68e34",Ghost:"#5f4a86",Dragon:"#5a2fd8",Dark:"#5f4a3c",Steel:"#8f8fb0",Fairy:"#d47fae"};
+const TYPE_ZH = {Normal:"一般",Fire:"火",Water:"水",Electric:"電",Grass:"草",Ice:"冰",Fighting:"格鬥",Poison:"毒",Ground:"地面",Flying:"飛行",Psychic:"超能力",Bug:"蟲",Rock:"岩石",Ghost:"幽靈",Dragon:"龍",Dark:"惡",Steel:"鋼",Fairy:"妖精"};
+const TYPE_STATES = [0, ...Object.keys(TYPE_ZH)];
+
+/* 時鐘 */
+const WK=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
+function tick(){ const d=new Date(); const hh=String(d.getHours()).padStart(2,"0"),mm=String(d.getMinutes()).padStart(2,"0"),ss=String(d.getSeconds()).padStart(2,"0"); $("time").innerHTML=`${hh}:${mm}<span class="sec">:${ss}</span>`; $("date").textContent=`${d.getMonth()+1} 月 ${d.getDate()} 日　${WK[d.getDay()]}`; }
+setInterval(tick,1000); tick();
+
+/* 日文發音 */
+let jaVoice=null;
+function pickVoice(){ if(!("speechSynthesis" in window))return; const vs=speechSynthesis.getVoices(); jaVoice=vs.find(v=>/ja[-_]JP/i.test(v.lang))||vs.find(v=>/^ja/i.test(v.lang))||null; }
+if("speechSynthesis" in window){ speechSynthesis.onvoiceschanged=pickVoice; pickVoice(); }
+function speakCard(){ const it=cur(); if(!it)return; const sp=$("speak"); sp.classList.add("playing"); try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(it.ja||it.en); if(jaVoice)u.voice=jaVoice; u.lang="ja-JP"; u.rate=.85; u.onend=()=>sp.classList.remove("playing"); speechSynthesis.speak(u);}catch(_){ sp.classList.remove("playing"); } }
+
+/* 資料與狀態 */
+let ALL=[], base=[], order=[], k=0;
+let genFilter=0, typeFilter=0, shuffle=false, paused=false, timer=null;
+function cur(){ return base[order[k]]; }
+function shuffled(n){ const a=Array.from({length:n},(_,x)=>x); for(let x=a.length-1;x>0;x--){const y=Math.floor(Math.random()*(x+1));[a[x],a[y]]=[a[y],a[x]];} return a; }
+function buildOrder(reset){ order=shuffle?shuffled(base.length):Array.from({length:base.length},(_,x)=>x); if(reset)k=0; else if(k>=order.length)k=0; }
+function applyFilter(reset){
+  base=ALL.filter(x => (!genFilter||genOf(x.id)===genFilter) && (!typeFilter||x.t.some(t=>t[0]===typeFilter)));
+  buildOrder(reset); $("total").textContent=base.length;
+}
+function updateTypeBtn(){
+  const b=$("typefilter");
+  if(typeFilter){ b.textContent=TYPE_ZH[typeFilter]; b.style.background=TYPE_COLOR[typeFilter]; b.style.color="#fff"; b.style.borderColor="transparent"; }
+  else{ b.textContent="屬性"; b.style.background=""; b.style.color=""; b.style.borderColor=""; }
+}
+
+function preloadNext(){ const n=order[(k+1)%order.length]; if(n!=null&&base[n]){ const im=new Image(); im.src=IMG(base[n].id); } }
+
+function render(){
+  const it=cur(); if(!it) return;
+  const card=$("card"); card.style.visibility="visible"; card.classList.add("swap");
+  const art=$("art"); art.style.opacity=0;
+  setTimeout(()=>{
+    $("dex").textContent="#"+String(it.id).padStart(3,"0");
+    $("gen").textContent=GEN_CN[genOf(it.id)-1]||"";
+    $("types").innerHTML=it.t.map(([en,zh])=>`<span class="pill" style="background:${TYPE_COLOR[en]||'#666'}">${zh}</span>`).join(" ");
+    $("zh").childNodes[0].nodeValue=it.zh+" ";
+    $("en").textContent=it.en;
+    $("ja").textContent=it.ja;
+    $("idx").textContent=k+1;
+    art.onload=()=>{ art.style.opacity=1; };
+    art.onerror=()=>{ art.style.opacity=.25; };
+    art.src=IMG(it.id);
+    card.classList.remove("swap");
+    preloadNext();
+  },260);
+}
+function restartBar(){ const f=$("fill"); f.classList.remove("run"); f.style.width="0"; void f.offsetWidth; if(!paused){ f.classList.add("run"); f.style.transitionDuration=INTERVAL+"ms"; f.style.width="100%"; } }
+function schedule(){ clearTimeout(timer); if(!base.length) return; restartBar(); if(!paused) timer=setTimeout(()=>go(1),INTERVAL); }
+function view(){ if(base.length){ $("empty").style.display="none"; render(); } else { $("card").style.visibility="hidden"; $("empty").style.display="grid"; $("idx").textContent=0; $("fill").style.width="0"; } schedule(); }
+function go(step){ if(!order.length) return; k=(k+step+order.length)%order.length; render(); schedule(); save(); }
+function setPaused(p){ paused=p; $("play").classList.toggle("on",p); $("play").innerHTML=p?'<svg viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg>':'<svg viewBox="0 0 24 24"><rect x="7" y="6" width="3.2" height="12" rx="1"/><rect x="14" y="6" width="3.2" height="12" rx="1"/></svg>'; schedule(); save(); }
+
+/* 控制 */
+$("prev").onclick=e=>{e.stopPropagation(); go(-1);};
+$("next").onclick=e=>{e.stopPropagation(); go(1);};
+$("play").onclick=e=>{e.stopPropagation(); setPaused(!paused);};
+$("cardWrap").onclick=()=>{ hideHint(); go(1); };
+$("speak").onclick=e=>{ e.stopPropagation(); hideHint(); speakCard(); };
+$("filter").onclick=e=>{ e.stopPropagation(); const i=(GEN_STATES.indexOf(genFilter)+1)%GEN_STATES.length; genFilter=GEN_STATES[i]; $("filter").textContent=genFilter?GEN_CN[genFilter-1]:"全部"; $("filter").classList.toggle("on",genFilter!==0); applyFilter(true); view(); save(); };
+$("typefilter").onclick=e=>{ e.stopPropagation(); const i=(TYPE_STATES.indexOf(typeFilter)+1)%TYPE_STATES.length; typeFilter=TYPE_STATES[i]; updateTypeBtn(); applyFilter(true); view(); save(); };
+$("shuffle").onclick=e=>{ e.stopPropagation(); shuffle=!shuffle; $("shuffle").classList.toggle("on",shuffle); buildOrder(true); view(); save(); };
+addEventListener("keydown",e=>{ if(!base.length)return; if(e.key==="ArrowRight"){go(1);hideHint();} else if(e.key==="ArrowLeft"){go(-1);hideHint();} else if(e.key===" "){e.preventDefault();setPaused(!paused);} else if(e.key.toLowerCase()==="s"){speakCard();} });
+let hinted=false; function hideHint(){ if(!hinted){hinted=true; $("hint").classList.add("hide");} }
+setTimeout(hideHint,7000);
+
+$("full").onclick=async e=>{ e.stopPropagation(); try{ if(!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); }catch(_){} };
+let wl=null;
+$("wake").onclick=async e=>{ e.stopPropagation(); const btn=$("wake"); try{ if(wl){ await wl.release(); wl=null; btn.classList.remove("on"); return; } wl=await navigator.wakeLock.request("screen"); btn.classList.add("on"); wl.addEventListener("release",()=>{wl=null;btn.classList.remove("on");}); }catch(_){ btn.classList.remove("on"); } };
+document.addEventListener("visibilitychange",async()=>{ if(wl&&document.visibilityState==="visible"){ try{ wl=await navigator.wakeLock.request("screen"); }catch(_){} } });
+
+/* 偏好保存；每次打開隨機 */
+const LS_KEY="pokemon-standby-v1";
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({genFilter,typeFilter,shuffle})); }catch(_){} }
+function loadLocal(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)||"{}")||{}; }catch(_){ return {}; } }
+
+async function boot(){
+  const st=loadLocal();
+  genFilter=GEN_STATES.includes(st.genFilter)?st.genFilter:0;
+  typeFilter=TYPE_STATES.includes(st.typeFilter)?st.typeFilter:0;
+  shuffle=!!st.shuffle;
+  try{ const res=await fetch("pokemon.json"); ALL=await res.json(); }
+  catch(err){ $("loading").textContent="圖鑑載入失敗"; return; }
+  $("loading").style.display="none";
+  $("filter").textContent=genFilter?GEN_CN[genFilter-1]:"全部"; $("filter").classList.toggle("on",genFilter!==0);
+  updateTypeBtn();
+  $("shuffle").classList.toggle("on",shuffle);
+  applyFilter(true);
+  order=shuffled(base.length); k=0;   // 每次打開都隨機
+  view();
+}
+boot();
+</script>
+</body>
+</html>
